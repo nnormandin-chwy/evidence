@@ -50,7 +50,16 @@ function configKey(c: SnowflakeCredentials): string {
 
 async function getConnection(config: SnowflakeCredentials): Promise<Connection> {
 	const key = configKey(config);
-	if (cachedConnection?.key === key) return cachedConnection.promise;
+	if (cachedConnection?.key === key) {
+		// Snowflake ends idle sessions (about 4 hours by default), so a long-running
+		// `evidence serve` must reconnect instead of reusing a terminated connection.
+		const cached = cachedConnection;
+		const conn = await cached.promise.catch(() => null);
+		if (conn?.isUp()) return conn;
+		if (cachedConnection !== cached) return getConnection(config);
+		conn?.destroy(() => {});
+		cachedConnection = null;
+	}
 
 	// Tear down the previous connection if the config changed mid-process.
 	if (cachedConnection) {
