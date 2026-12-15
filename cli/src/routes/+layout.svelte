@@ -22,8 +22,6 @@
 		Download,
 		Check,
 		ChevronsUpDown,
-		SunIcon,
-		MoonIcon,
 		Fullscreen,
 		Minimize,
 		User,
@@ -31,7 +29,7 @@
 	} from 'lucide-svelte';
 	import { createFullscreen } from '@evidence/core/utils/fullscreen.svelte';
 	import { isPageDownloadEnabled } from '@evidence/core/config/page-frontmatter-schema';
-	import { ModeWatcher, mode, toggleMode } from 'mode-watcher';
+	import { ModeWatcher, setMode } from 'mode-watcher';
 	import { Toaster, toast } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
@@ -74,6 +72,9 @@
 
 	// Dev poll: user content is read at runtime, not in Vite's module graph, so HMR can't see it.
 	// Serve mode ships immutable content (restart to refresh), so no poll.
+	// EP dashboards are light only; this also replaces a dark choice saved before the toggle was removed.
+	onMount(() => setMode('light'));
+
 	onMount(() => {
 		if (data.isServe) return;
 		const interval = setInterval(async () => {
@@ -171,9 +172,12 @@
 <svelte:head>
 	<!-- Project theme (theme.yaml) → CSS variables, scoped to :root like Studio -->
 	{@html `<style>${themeCSS}</style>`}
+	<!-- EP dashboards are always light. This runs before mode-watcher's own head script (ModeWatcher is below),
+	     so a saved "dark" or "system" choice never reaches the first paint. -->
+	{@html `<script>try{localStorage.setItem('mode-watcher-mode','light')}catch(e){}</script>`}
 </svelte:head>
 
-<ModeWatcher />
+<ModeWatcher defaultMode="light" track={false} />
 <Toaster />
 <svelte:document onmousemove={fs.active ? fs.handleMouseMove : undefined} />
 
@@ -299,21 +303,7 @@
 										<DropdownMenu.Separator />
 									{/if}
 
-									<DropdownMenu.Item
-										class="cursor-pointer"
-										onclick={(e) => {
-											e.preventDefault();
-											toggleMode();
-										}}
-									>
-										{#if mode.current === 'light'}
-											<SunIcon class="size-4" />
-											Light
-										{:else}
-											<MoonIcon class="size-4" />
-											Dark
-										{/if}
-									</DropdownMenu.Item>
+									<!-- Light/Dark toggle removed: EP dashboards are light only. -->
 
 									{#if data.organizations && data.organizations.length > 1}
 										<DropdownMenu.Separator />
